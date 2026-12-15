@@ -844,6 +844,11 @@
     if (el.dataset.f) { const f = el.files && el.files[0]; if (f && FILE[el.dataset.f]) FILE[el.dataset.f](f); el.value = ''; }
     if (el.dataset.c && CH[el.dataset.c]) { CH[el.dataset.c](el.checked, el.dataset); render(); }
   });
+  // Penggeser harga: selama ditekan, ujung kanannya tidak berubah; setelah dilepas, ujungnya menyesuaikan harga.
+  const lepasGeser = () => { if (U.geser) { U.geser = false; render(); } };
+  document.addEventListener('pointerdown', (e) => { if (e.target && e.target.matches && e.target.matches('input[type="range"]')) U.geser = true; }, true);
+  document.addEventListener('pointerup', lepasGeser, true);
+  document.addEventListener('pointercancel', lepasGeser, true);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (U.sheet || U.lihat)) { U.sheet = null; U.lihat = null; render(); }
   });

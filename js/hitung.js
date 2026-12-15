@@ -6,8 +6,11 @@
   else root.Hitung = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const HARGA_MIN = 50000;
-  const HARGA_MAKS = 2000000;
+  // Harga tiket tidak dibatasi minimal dan maksimalnya (keputusan Tama, 15 Des 2026).
+  // Batas atas hanya penjaga salah ketik (9 digit). Syarat yang tetap berlaku: harga harus di atas biaya per peserta.
+  const HARGA_MIN = 0;
+  const HARGA_MAKS = 999999999;
+  const HARGA_AWAL = 50000;
   const LANGKAH_HARGA = 5000;
   const JAM_TAHAN = 48;
   const JAM_MS = 3600000;
@@ -48,9 +51,10 @@
     return Math.ceil((Feff / target + V) / LANGKAH_HARGA) * LANGKAH_HARGA;
   }
   function tawarkanSaranHarga(saran, P, V) { return saran !== null && saran < P && saran > V; }
+  // Harga awal acara baru: harga impas di target; kalau RAB masih kosong, mulai dari Rp50.000 (bukan batas, hanya isian awal).
   function hargaAwal(F, V, target) {
-    const s = saranHarga(F, Math.max(1, target), V) || HARGA_MIN;
-    return Math.min(HARGA_MAKS, Math.max(HARGA_MIN, s));
+    const s = saranHarga(F, Math.max(1, target), V);
+    return s > 0 ? Math.min(HARGA_MAKS, s) : HARGA_AWAL;
   }
 
   // ---------- Peserta ----------

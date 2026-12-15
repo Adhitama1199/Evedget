@@ -264,6 +264,11 @@
       mx = Math.max(1, ...res.map(Math.abs));
     }
     const lowTarget = c.valid && !c.tertutup && c.target < c.impas && c.target <= c.kap;
+    // Penggeser tanpa batas tetap: ujung kanannya ikut harga (dua kali harga, minimal Rp600.000)
+    // dan tidak berubah selama sedang digeser, supaya tidak melompat.
+    const u = U();
+    if (!u.geser || !u.geserMaks) u.geserMaks = Math.max(600000, Math.ceil((c.P * 2) / 100000) * 100000);
+    const gMaks = u.geserMaks;
     return `<div class="g2"><div class="stack">
       <section class="dark ticket"><span class="blob a"></span><span class="blob b"></span><span class="notch l"></span><span class="notch rr"></span>
         <div class="row sb"><span class="muted small b">Harga tiket</span>${locked ? chip('lime', 'gembok', 'Terkunci') : chip('glass', 'gembokBuka', 'Belum dikunci')}</div>
@@ -279,9 +284,9 @@
       ${!locked && c.ever && c.paidN > 0 ? `<div class="banner warn">${I('segitiga')}<div class="grow"><b>Harga sedang dibuka</b><p>${c.paidN} peserta sudah bayar ${rp(c.hargaRef)}. Pendaftaran ditutup sementara sampai harga dikunci lagi.</p></div></div>` : ''}
       ${!c.valid ? `<div class="banner bad">${I('seru')}<div class="grow"><b>Harga terlalu rendah</b><p>Harga harus lebih dari biaya per peserta (${rp(c.V)}). Naikkan harga supaya bisa impas.</p></div></div>` : ''}
       <div class="card"><h2>Atur harga</h2>
-        ${stepper({ key: 'hp', val: c.P, min: H.HARGA_MIN, max: H.HARGA_MAKS, inp: 'harga', aksi: 'hAngka', x: 'harga', step: 5000, rp: true, dis: locked, label: 'Harga tiket per peserta', labelMin: 'Turunkan harga Rp5.000', labelPlus: 'Naikkan harga Rp5.000', pesan: 'Ketik harga antara Rp50.000 dan Rp2.000.000.' })}
-        <input class="range" type="range" min="50000" max="600000" step="5000" value="${Math.min(600000, Math.max(50000, c.P))}" data-i="hargaGeser"${dis(locked)} aria-label="Geser harga tiket">
-        <div class="row sb xs muted"><span>Rp50.000</span><span>Rp600.000</span></div></div></div>
+        ${stepper({ key: 'hp', val: c.P, min: H.HARGA_MIN, max: H.HARGA_MAKS, inp: 'harga', aksi: 'hAngka', x: 'harga', step: 5000, rp: true, dis: locked, label: 'Harga tiket per peserta', labelMin: 'Turunkan harga Rp5.000', labelPlus: 'Naikkan harga Rp5.000', pesan: 'Ketik harga tiket, misalnya 50.000.' })}
+        <input class="range" type="range" min="0" max="${gMaks}" step="5000" value="${Math.min(gMaks, c.P)}" data-i="hargaGeser"${dis(locked)} aria-label="Geser harga tiket">
+        <div class="row sb xs muted"><span>Rp0</span><span>${rp(gMaks)}</span></div></div></div>
       <div class="stack"><div class="card"><h2>Peserta</h2>
         <div class="g2c"><div class="field"><span class="lab">Target peserta</span>${stepper({ key: 'ht', val: c.target, min: 1, max: 9999, inp: 'target', aksi: 'hAngka', x: 'target', step: 1, dis: locked, label: 'Target peserta', labelMin: 'Kurangi target', labelPlus: 'Tambah target', pesan: 'Ketik angka 1 sampai 9999.' })}</div>
         <div class="field"><span class="lab">Kapasitas tempat</span>${stepper({ key: 'hc', val: c.kap, min: 1, max: 9999, inp: 'kap', aksi: 'hAngka', x: 'kap', step: 1, dis: locked, label: 'Kapasitas tempat', labelMin: 'Kurangi kapasitas', labelPlus: 'Tambah kapasitas', pesan: 'Ketik angka 1 sampai 9999.' })}</div></div>
