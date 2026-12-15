@@ -58,6 +58,7 @@
     unduh: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
     kunci: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
     silang: '<path d="M6 6l12 12M18 6L6 18"/>',
+    pensil: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
     awan: '<path d="M7 18a4.5 4.5 0 0 1-.6-9 6 6 0 0 1 11.4 1.5A3.8 3.8 0 0 1 17.5 18z"/><path d="M12 11v5M9.5 13.5L12 16l2.5-2.5"/>',
   };
 

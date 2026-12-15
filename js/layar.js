@@ -56,6 +56,7 @@
     if (l === 'lpj') return lpj(c);
     if (l === 'cetak') return cetak(c);
     if (l === 'lain') return lain(c);
+    if (l === 'ubah') return ubah(c);
     return '';
   }
   const SYNC = { ok: ['ok', 'ok', 'Tersinkron'], ing: ['ing', 'sinkron', 'Menyinkronkan…'], loc: ['loc', 'hp', 'Tersimpan di HP'], bad: ['bad', 'seru', 'Gagal, coba lagi'] };
@@ -70,7 +71,8 @@
     const st = { rab: 'RAB', harga: 'Harga', peserta: 'Peserta', belanja: 'Belanja', lpj: 'LPJ' };
     let t;
     if (l === 'beranda') t = { home: true, title: 'Beranda', sub: c.semua.length + ' acara', ttl: 'lonly' };
-    else if (st[l] && a) t = { back: 'beranda', bcls: 'ev-hide', bl: 'Kembali ke Beranda', title: a.nama, sub: st[l] + ' · ' + F.pendek(c.evMs) };
+    else if (st[l] && a) t = { back: 'beranda', bcls: 'ev-hide', bl: 'Kembali ke Beranda', title: a.nama, sub: st[l] + ' · ' + F.pendek(c.evMs), edit: true };
+    else if (l === 'ubah' && a) t = { back: U().ubahDari || 'rab', bl: 'Kembali', title: U().ubah && U().ubah.mode === 'tunda' ? 'Tunda acara' : 'Ubah acara', sub: a.nama };
     else if (l === 'catat' && a) t = { back: 'belanja', bl: 'Kembali ke Belanja', title: 'Catat belanja', sub: a.nama };
     else if (l === 'cetak' && a) t = { back: 'lpj', bl: 'Kembali ke LPJ', title: 'Cetak LPJ', sub: a.nama };
     else if (l === 'buat') t = { back: 'beranda', bl: 'Kembali ke Beranda', title: 'Buat acara', sub: 'Langkah 1 dari 2' };
@@ -81,7 +83,7 @@
     return `<header class="top">${t.home ? `<div class="brand">${Ikon.logo()}<span class="wm">Evedget</span></div>` : ''}
       ${t.back ? `<button type="button" class="ibtn back ${t.bcls || ''}" data-a="go" data-v="${t.back}" aria-label="${t.bl}">${I('kembali')}</button>` : ''}
       <div class="ttl ${t.ttl || ''}"><h1>${esc(t.title)}</h1><span class="sub">${esc(t.sub)}</span></div>
-      ${syncChip(c)}${t.home ? `<button type="button" class="ibtn gear" data-a="go" data-v="atur" aria-label="Pengaturan">${I('atur')}</button>` : ''}</header>`;
+      ${t.edit ? `<button type="button" class="ibtn" data-a="go" data-v="ubah" aria-label="Ubah, tunda, atau batalkan acara">${I('pensil')}</button>` : ''}${syncChip(c)}${t.home ? `<button type="button" class="ibtn gear" data-a="go" data-v="atur" aria-label="Pengaturan">${I('atur')}</button>` : ''}</header>`;
   }
   function stages(c) {
     const l = c.layar, cur = l === 'catat' ? 'belanja' : l === 'cetak' ? 'lpj' : l;
@@ -92,7 +94,7 @@
     const nav = (v, ic, label, on) => `<button type="button" class="snav${on ? ' on' : ''}" data-a="go" data-v="${v}"${on ? ' aria-current="page"' : ''}>${I(ic)} ${label}</button>`;
     return `<nav class="side" aria-label="Navigasi utama"><div class="brand">${Ikon.logo()}<span class="wm">Evedget</span></div>
       ${nav('beranda', 'rumah', 'Beranda', l === 'beranda')}${nav('aktivitas', 'aktivitas', 'Aktivitas', l === 'aktivitas')}${nav('buat', 'tambah', 'Buat acara', l === 'buat')}
-      ${c.a ? `<div class="sev"><span>Acara dibuka</span><b>${esc(c.a.nama)}</b><span>${F.pendek(c.evMs)}</span></div>
+      ${c.a ? `<div class="sev"><span>Acara dibuka</span><b>${esc(c.a.nama)}</b><span>${F.pendek(c.evMs)}</span><button type="button" class="lnk" data-a="go" data-v="ubah">${I('pensil', 'ic-s')} Ubah acara</button></div>
       ${stages(c).map((t) => `<button type="button" class="snav${t.on ? ' on' : ''}" data-a="go" data-v="${t.k}"${t.on ? ' aria-current="page"' : ''}><span class="no">${t.no}</span><span class="grow">${t.label}</span>${t.lock ? chip('glass', 'gembok', 'Terkunci') : ''}</button>`).join('')}` : ''}
       <span class="slab">Lainnya</span>
       ${c.a ? `<button type="button" class="snav" data-a="lihatHalaman">${I('mata')} Halaman pendaftaran</button>${nav('lain', 'hadiah', 'Pemasukan lain', l === 'lain')}` : ''}
@@ -121,6 +123,7 @@
     else if (l === 'belanja') d = { k: 'Total belanja', v: rp(c.pengeluaran), label: 'Catat belanja', fn: 'go', v2: 'catat', rows: [['Anggaran total', rp(c.angTot)], ['Sisa anggaran', rp(c.angTot - c.pengeluaran)]] };
     else if (l === 'catat') { const cat = U().cat; d = { k: 'Jumlah', v: rp(cat.jumlah), label: 'Simpan belanja', fn: 'simpanBelanja', off: cat.step !== 'isi', rows: [['Pos', cat.pos ? esc(c.posNama(cat.pos)) : 'belum dipilih']] }; }
     else if (l === 'lpj') d = { k: c.saldo < 0 ? 'Kurang dana' : 'Sisa dana', v: rp(c.saldo), label: 'Cetak LPJ', fn: 'go', v2: 'cetak', sec: ['Unduh CSV', 'csv'], rows: [['Tiket', rp(c.tiket)], ['Pemasukan lain', rp(c.S)], ['Pengeluaran', '−' + rp(c.pengeluaran)]] };
+    else if (l === 'ubah') { const f = U().ubah || {}; const tb = F.dariTgl(f.tgl, f.jam); d = { k: f.mode === 'tunda' ? 'Tanggal baru' : 'Tanggal acara', v: isNaN(tb) ? '-' : F.pendek(tb), label: f.mode === 'tunda' ? 'Simpan tanggal baru' : 'Simpan perubahan', fn: 'simpanUbah', rows: [['Tanggal sekarang', F.pendek(c.evMs)]] }; }
     else if (l === 'lain') d = { k: 'Sudah diterima', v: rp(c.S), label: 'Simpan pemasukan', fn: 'simpanLain', rows: [['Dijanjikan (potensi)', rp(c.pot)], ['Biaya yang ditanggung tiket', rp(c.Feff)]] };
     if (!d) return '';
     return `<div class="dock"><div class="sum"><span class="k">${d.k}</span><span class="v">${d.v}</span></div>
@@ -138,6 +141,7 @@
     const PR = [];
     const pendSum = H.jumlahDari(c.pending);
     const pendText = (c.pending.length === 1 ? esc(c.pending[0].dari_siapa) : c.pending.length + ' pemasukan') + ' ' + rp(pendSum) + ' masuk setelah harga dikunci.';
+    if (c.batal) PR.push(['ck', 'larang', 'Acara dibatalkan', 'Catat pengembalian uang tiap peserta di Peserta supaya saldo LPJ sesuai uang yang ada.', 'Ke Peserta', 'go', 'peserta']);
     if (c.pending.length) PR.push(['cw', 'lampu', 'Harga bisa turun', pendText + ' Pilih: turunkan harga atau simpan sebagai kelebihan dana.', 'Putuskan', 'go', 'lain']);
     if (!c.ever) PR.push(['cw', 'jam', 'Harga belum dikunci', 'Pendaftaran baru bisa dibuka setelah harga dan target dikunci.', 'Ke Harga', 'go', 'harga']);
     else if (c.waitN) PR.push(['cw', 'jam', c.waitN + ' peserta belum bayar', 'Kursi mereka dilepas otomatis 2 hari setelah daftar kalau belum bayar.', 'Lihat peserta', 'tandaiLunasCepat']);
@@ -310,33 +314,36 @@
     const u = U();
     const ORD = { menunggu: 0, kurang: 1, lunas: 2, lewat: 3, batal: 4 };
     const LBL = { lunas: ['Lunas', 'ok', 'ok'], menunggu: ['Menunggu', 'warn', 'jam'], kurang: ['Kurang bayar', 'bad', 'seru'], lewat: ['Kedaluwarsa', 'mut', 'larang'], batal: ['Batal', 'mut', 'larang'] };
-    const semua = c.ps.daftar.filter((d) => d.st !== 'batal');
+    const semua = c.ps.daftar;
+    const nBatal = semua.filter((d) => d.st === 'batal').length;
+    const perluKembali = semua.filter((d) => d.kembali > 0);
+    const totalKembali = perluKembali.reduce((s, d) => s + d.kembali, 0);
     const tampil = semua.filter((d) => u.filter === 'semua' || d.st === u.filter).sort((p, q) => (ORD[p.st] - ORD[q.st]) || (F.ms(q.p.terdaftar_pada) - F.ms(p.p.terdaftar_pada)));
-    const FIL = [['semua', 'Semua', semua.length], ['lunas', 'Lunas', c.ps.lunas], ['menunggu', 'Menunggu', c.waitN], ['kurang', 'Kurang bayar', c.ps.kurang], ['lewat', 'Kedaluwarsa', c.ps.lewat]];
-    const pst = c.done ? ['Acara selesai', 'glass', 'ok'] : c.full ? ['Kuota penuh', 'glass', 'larang'] : c.paused ? ['Ditutup sementara', 'glass', 'jeda'] : ['Pendaftaran buka', 'lime', 'tiket'];
+    const FIL = [['semua', 'Semua', semua.length], ['lunas', 'Lunas', c.ps.lunas], ['menunggu', 'Menunggu', c.waitN], ['kurang', 'Kurang bayar', c.ps.kurang], ['lewat', 'Kedaluwarsa', c.ps.lewat]].concat(nBatal ? [['batal', 'Batal', nBatal]] : []);
+    const pst = c.batal ? ['Dibatalkan', 'glass', 'larang'] : c.done ? ['Acara selesai', 'glass', 'ok'] : c.full ? ['Kuota penuh', 'glass', 'larang'] : c.paused ? ['Ditutup sementara', 'glass', 'jeda'] : ['Pendaftaran buka', 'lime', 'tiket'];
     const kap = Math.max(1, c.kap);
     const rugi = Math.max(0, -H.hasil(c.paidN, c.P, c.V, c.F, c.S));
     const lastPay = (id) => Math.max(0, ...c.bayar.filter((b) => b.id_peserta === id && b.jumlah > 0).map((b) => F.ms(b.waktu_bayar)));
     const line = !c.valid ? 'Harga belum bisa impas.' : c.tertutup ? 'Biaya tetap sudah tertutup sponsor. Semua tiket jadi kelebihan dana.' : c.paidN > c.impas ? 'Sudah impas. ' + (c.paidN - c.impas) + ' peserta di atas impas.' : c.paidN === c.impas ? 'Tepat impas. Tiap peserta berikutnya jadi untung.' : 'Kurang ' + (c.impas - c.paidN) + ' lagi untuk impas.';
-    const linkNote = c.open ? 'Aktif. Peserta bisa daftar dan kursinya ditahan 2 hari.' : c.full ? 'Kuota penuh. Halaman menolak pendaftar baru.' : c.done ? 'Ditutup karena acara sudah selesai.' : 'Tidak aktif sampai harga dikunci lagi.';
+    const linkNote = c.batal ? 'Ditutup karena acara dibatalkan.' : c.open ? 'Aktif. Peserta bisa daftar dan kursinya ditahan 2 hari.' : c.full ? 'Kuota penuh. Halaman menolak pendaftar baru.' : c.done ? 'Ditutup karena acara sudah selesai.' : 'Tidak aktif sampai harga dikunci lagi.';
     const rows = tampil.map((d) => {
       const p = d.p, [status, cc, ic] = LBL[d.st];
       const batas = H.batasBayar(p.terdaftar_pada);
-      const sub = d.st === 'lunas' ? (d.lebih ? 'lebih bayar ' + rp(d.lebih) : 'dibayar ' + F.singkat(lastPay(p.id_peserta))) : d.st === 'menunggu' ? 'ditahan s.d. ' + F.singkat(batas) + ' ' + F.jam(batas) : d.st === 'kurang' ? 'kurang ' + rp(d.kurang) : 'kursi dilepas';
+      const sub = d.st === 'batal' ? (d.kembali ? 'perlu dikembalikan ' + rp(d.kembali) : 'dibatalkan') : d.st === 'lunas' ? (d.lebih ? 'lebih bayar ' + rp(d.lebih) : 'dibayar ' + F.singkat(lastPay(p.id_peserta))) : d.st === 'menunggu' ? 'ditahan s.d. ' + F.singkat(batas) + ' ' + F.jam(batas) : d.st === 'kurang' ? 'kurang ' + rp(d.kurang) : 'kursi dilepas';
       const ini = p.nama.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
       let act = null;
-      if (d.st === 'menunggu' || (d.st === 'lewat' && c.sisa > 0 && !c.done)) act = ['lunas', 'Tandai lunas'];
+      if (!c.batal && (d.st === 'menunggu' || (d.st === 'lewat' && c.sisa > 0 && !c.done))) act = ['lunas', 'Tandai lunas'];
       else if (d.st === 'kurang') act = ['pelunasan', 'Catat pelunasan'];
-      else if (d.st === 'lunas' && d.lebih > 0) act = ['pengembalian', 'Catat pengembalian'];
+      else if (d.kembali > 0) act = ['pengembalian', 'Catat pengembalian'];
       const open = u.openP === p.id_peserta;
-      return `<div class="prow${u.flash === p.id_peserta ? ' flash' : ''}${d.st === 'lewat' ? ' gone' : ''}" data-k="p-${p.id_peserta}"><div class="pr">
+      return `<div class="prow${u.flash === p.id_peserta ? ' flash' : ''}${d.st === 'lewat' || d.st === 'batal' ? ' gone' : ''}" data-k="p-${p.id_peserta}"><div class="pr">
         <button type="button" class="pmain" data-a="bukaP" data-id="${p.id_peserta}" aria-expanded="${open}"><span class="av av${p.nama.charCodeAt(0) % 4}">${esc(ini)}</span><span class="pn"><b>${esc(p.nama)}</b><span class="row" style="gap:6px">${chipS(cc, ic, status)}${sub}</span></span></button>
         ${act ? `<button type="button" class="btn btn-t btn-sm" data-a="tindak" data-v="${act[0]}" data-id="${p.id_peserta}">${act[1]}</button>` : ''}</div>
-        ${open ? `<div class="pdet"><div><span>WhatsApp</span>${esc(F.wa(p.no_wa))}</div><div><span>Email</span>${esc(p.email || 'tidak diisi')}</div><div><span>Daftar</span>${F.pendek(p.terdaftar_pada)} ${F.jam(p.terdaftar_pada)}</div><div><span>Dibayar</span><b class="num">${rp(d.dibayar)} dari ${rp(p.harga_tiket_peserta)}</b></div></div>` : ''}</div>`;
+        ${open ? `<div class="pdet"><div><span>WhatsApp</span>${esc(F.wa(p.no_wa))}</div><div><span>Email</span>${esc(p.email || 'tidak diisi')}</div><div><span>Daftar</span>${F.pendek(p.terdaftar_pada)} ${F.jam(p.terdaftar_pada)}</div><div><span>Dibayar</span><b class="num">${rp(d.dibayar)} dari ${rp(p.harga_tiket_peserta)}</b></div>${d.st !== 'batal' && !c.done ? `<div style="grid-column:1/-1">${btn('btn-d btn-sm', 'tanyaBatalPeserta', `${I('larang', 'ic-s')} Batalkan peserta`, ` data-id="${p.id_peserta}"`)}</div>` : ''}</div>` : ''}</div>`;
     }).join('');
-    return `${c.paused ? `<div class="banner warn">${I('jeda')}<div class="grow"><b>Pendaftaran ditutup sementara</b><p>Harga sedang dibuka. Kunci lagi supaya link pendaftaran aktif.</p>${btn('btn-s btn-sm', 'go', 'Ke Harga', ' data-v="harga"')}</div></div>` : ''}
+    return `${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara dibatalkan</b><p>${perluKembali.length ? 'Kembalikan uang ' + perluKembali.length + ' peserta, total ' + rp(totalKembali) + ', lalu tekan "Catat pengembalian" di tiap peserta.' : 'Semua pengembalian sudah dicatat.'}</p></div></div>` : ''}${c.paused ? `<div class="banner warn">${I('jeda')}<div class="grow"><b>Pendaftaran ditutup sementara</b><p>Harga sedang dibuka. Kunci lagi supaya link pendaftaran aktif.</p>${btn('btn-s btn-sm', 'go', 'Ke Harga', ' data-v="harga"')}</div></div>` : ''}
       ${c.warn === 'h14' ? `<div class="banner warn">${I('segitiga')}<div class="grow"><b>${hariTeks(c.hariLagi)}, baru ${c.paidN} yang bayar</b><p>Belum separuh dari target ${c.target}. Coba bagikan ulang link ke grup angkatan dan ingatkan yang masih menunggu.</p>${btn('btn-s btn-sm', 'bagikanWA', `${I('chat', 'ic-s')} Bagikan ulang`)}</div></div>` : ''}
-      ${c.warn === 'h3' ? `<div class="banner bad">${I('seru')}<div class="grow"><b>${hariTeks(c.hariLagi)} dan belum impas</b><p>Baru ${c.paidN} dari ${c.impas} peserta untuk impas. Kalau acara tetap jalan, kurangnya ${rp(rugi)} ditanggung panitia.</p><div class="row wrapr">${btn('btn-s btn-sm', 'tundaBatal', 'Tunda acara')}${btn('btn-d btn-sm', 'tundaBatal', 'Batalkan dan refund')}</div></div></div>` : ''}
+      ${c.warn === 'h3' || c.warn === 'h1' ? `<div class="banner bad">${I('seru')}<div class="grow"><b>${hariTeks(c.hariLagi)} dan belum impas${c.warn === 'h1' ? ' · peringatan terakhir' : ''}</b><p>Baru ${c.paidN} dari ${c.impas} peserta untuk impas. Kalau acara tetap jalan, kurangnya ${rp(rugi)} ditanggung panitia.${c.warn === 'h1' ? ' Putuskan hari ini: tetap jalan, tunda, atau batalkan.' : ''}</p><div class="row wrapr">${btn('btn-s btn-sm', 'tunda', 'Tunda acara')}${btn('btn-d btn-sm', 'tanyaBatalAcara', 'Batalkan dan refund')}</div></div></div>` : ''}
       <div class="g2"><section class="dark ticket"><span class="blob a"></span><span class="blob b"></span><span class="notch l"></span><span class="notch rr"></span>
         <div class="row sb"><span class="muted small b">Menuju impas</span>${chip(pst[1], pst[2], pst[0])}</div>
         <div class="row" style="align-items:baseline;gap:10px"><span class="huge">${c.paidN}</span><span class="muted">${c.tertutup ? 'sudah bayar, impas tertutup sponsor' : c.valid && c.paidN >= c.impas ? 'sudah bayar · impas di ' + c.impas : c.valid ? 'dari ' + c.impas + ' untuk impas' : 'sudah bayar'}</span></div>
@@ -455,6 +462,32 @@
       <div class="a4wrap">${Cetak.dokumen(c, u.lampiran, false)}</div>`;
   }
 
+  // ---------- Ubah, tunda, batalkan acara ----------
+  function ubah(c) {
+    const f = U().ubah;
+    if (!f) return '';
+    const tunda = f.mode === 'tunda';
+    const baru = F.dariTgl(f.tgl, f.jam);
+    const tglOk = !isNaN(baru);
+    const eNama = f.err && f.nama.trim().length < 3;
+    const eTunda = f.err && tunda && tglOk && baru <= c.evMs;
+    return `${tunda ? `<div class="banner info">${I('kalender')}<div class="grow"><b>Tunda acara</b><p>Pilih tanggal dan jam baru (sekarang ${F.panjang(c.evMs)}, ${F.jam(c.evMs)}). Peserta yang sudah daftar dan bayar tetap terdaftar; kabari mereka lewat WhatsApp setelah disimpan.</p></div></div>` : ''}
+      ${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara ini sudah dibatalkan</b><p>Data acara masih bisa dirapikan untuk LPJ.</p></div></div>` : ''}
+      <div class="g2"><div class="card"><h2>Data acara</h2>
+        <label class="field"><span class="lab">Nama acara</span><input id="ubah-nama" class="inp${eNama ? ' err' : ''}" value="${esc(f.nama)}" data-i="uNama" autocomplete="off">${eNama ? salah('Isi nama acara, minimal 3 huruf.') : ''}</label>
+        <label class="field"><span class="lab">Deskripsi singkat (boleh kosong)</span><textarea class="inp" rows="3" data-i="uDesk">${esc(f.desk)}</textarea></label>
+        <span class="hint">Jenis acara dan pos biaya diubah di RAB.</span></div>
+      <div class="card"><h2>Waktu dan tempat</h2>
+        <div class="g2c"><label class="field"><span class="lab">Tanggal</span><input id="ubah-tgl" type="date" class="inp${(f.err && !tglOk) || eTunda ? ' err' : ''}" value="${esc(f.tgl)}" data-i="uTgl"></label>
+        <label class="field"><span class="lab">Jam mulai</span><input id="ubah-jam" type="time" class="inp" value="${esc(f.jam)}" data-i="uJam"></label></div>
+        ${tglOk ? chip('info', 'kalender', F.hariTgl(f.tgl)) : salah('Pilih tanggal acara.')}
+        ${eTunda ? salah('Tanggal baru harus setelah ' + F.panjang(c.evMs) + ', ' + F.jam(c.evMs) + '.') : ''}
+        <label class="field"><span class="lab">Tempat</span><input id="ubah-tempat" class="inp" value="${esc(f.tempat)}" data-i="uTempat" autocomplete="off"></label></div></div>
+      ${!c.batal && !tunda ? `<div class="card"><h2>Tunda atau batalkan</h2><p class="small muted">Tunda kalau acara pindah ke tanggal lain. Batalkan kalau acara tidak jadi: pendaftaran ditutup, semua peserta ditandai batal, lalu uang mereka dikembalikan.</p>
+        <div class="row wrapr">${btn('btn-s btn-sm', 'uMode', `${I('kalender', 'ic-s')} Tunda acara`, ' data-v="tunda"')}${btn('btn-d btn-sm', 'tanyaBatalAcara', `${I('larang', 'ic-s')} Batalkan dan refund`)}</div></div>` : ''}
+      ${tunda ? btn('btn-s btn-sm', 'uMode', 'Kembali ke Ubah acara', ' data-v="ubah"') : ''}`;
+  }
+
   // ---------- Pemasukan lain ----------
   function lain(c) {
     const lf = U().lf, u = U();
@@ -533,7 +566,16 @@
       body = `<div class="banner warn">${I('segitiga')}<div class="grow"><b>${c.paidN} peserta sudah bayar lebih</b><p>Harga turun ${rp(s.perOrang)} per orang. Total ${rp(s.total)} perlu kamu kembalikan ke mereka.</p></div></div><p class="muted small">Setelah dikunci, tekan "Catat pengembalian" di Peserta untuk tiap orang yang uangnya sudah dikembalikan, supaya saldo LPJ sama dengan uang yang ada.</p>`; }
     else if (j === 'lunas' && d) { title = 'Tandai lunas?'; ok = 'Tandai lunas'; body = `<div class="kv"><div><span>Peserta</span><b>${esc(d.p.nama)}</b></div><div><span>Jumlah</span><b>${rp(d.p.harga_tiket_peserta)}</b></div></div><p class="muted small">Pastikan uangnya sudah masuk ke rekening panitia. Pembayaran ini tercatat sebagai pemasukan.</p>`; }
     else if (j === 'pelunasan' && d) { title = 'Catat pelunasan selisih?'; ok = 'Catat pelunasan'; body = `<div class="kv"><div><span>Peserta</span><b>${esc(d.p.nama)}</b></div><div><span>Kurang bayar</span><b>${rp(d.kurang)}</b></div></div><p class="muted small">Pastikan selisihnya sudah masuk ke rekening panitia. Peserta jadi lunas di harga ${rp(d.p.harga_tiket_peserta)}.</p>`; }
-    else if (j === 'pengembalian' && d) { title = 'Catat pengembalian?'; ok = 'Catat pengembalian'; body = `<div class="kv"><div><span>Peserta</span><b>${esc(d.p.nama)}</b></div><div><span>Dikembalikan</span><b>${rp(d.lebih)}</b></div></div><p class="muted small">Catat setelah uangnya benar-benar dikembalikan. Tercatat sebagai pembayaran minus berlabel "Pengembalian", supaya saldo LPJ sama dengan uang yang benar-benar ada.</p>`; }
+    else if (j === 'pengembalian' && d) { title = 'Catat pengembalian?'; ok = 'Catat pengembalian'; body = `<div class="kv"><div><span>Peserta</span><b>${esc(d.p.nama)}</b></div><div><span>Dikembalikan</span><b>${rp(d.kembali)}</b></div></div><p class="muted small">Catat setelah uangnya benar-benar dikembalikan. Tercatat sebagai pembayaran minus berlabel "Pengembalian", supaya saldo LPJ sama dengan uang yang benar-benar ada.</p>`; }
+    else if (j === 'batalAcara') {
+      const sudah = c.ps.daftar.filter((x) => x.dibayar > 0), total = sudah.reduce((s, x) => s + x.dibayar, 0);
+      title = 'Batalkan acara ini?'; ok = 'Batalkan acara'; okCls = 'btn-d';
+      body = `<div class="kv"><div><span>Peserta sudah bayar</span><b>${sudah.length} orang</b></div><div><span>Perlu dikembalikan</span><b>${rp(total)}</b></div></div><p class="muted small">Pendaftaran ditutup dan semua peserta ditandai Batal. Kembalikan uang mereka di luar aplikasi, lalu tekan "Catat pengembalian" per peserta supaya saldo LPJ sama dengan uang yang ada. Pembatalan tidak bisa diurungkan.</p>`;
+    }
+    else if (j === 'batalPeserta' && d) {
+      title = 'Batalkan pendaftaran ' + esc(d.p.nama) + '?'; ok = 'Batalkan peserta'; okCls = 'btn-d';
+      body = `<p class="muted small">${d.dibayar > 0 ? 'Sudah bayar ' + rp(d.dibayar) + '. Setelah dibatalkan, kembalikan uangnya lalu tekan "Catat pengembalian". ' : ''}Kursinya langsung kembali tersedia untuk pendaftar lain.</p>`;
+    }
     else if (j === 'hapusKode') { title = 'Hapus kode panitia dari HP ini?'; ok = 'Hapus kode'; okCls = 'btn-d'; body = '<p class="muted small">HP ini tidak bisa menyimpan ke Google Sheets sampai kode diketik lagi. Data yang sudah tersinkron tetap aman.</p>'; }
     else if (j === 'duplikat') { title = 'Nota serupa sudah ada'; ok = 'Tetap simpan'; body = `<p class="muted small">Nota serupa sudah dicatat pada ${F.panjang(F.dariTgl(sh.tgl, '12:00'))}. Tetap simpan?</p>`; }
     else if (j === 'hapusBelanja') { title = 'Hapus belanja ini?'; ok = 'Hapus belanja'; okCls = 'btn-d'; body = '<p class="muted small">Belanja ditandai dihapus dan tidak dihitung di LPJ. Fotonya tetap tersimpan sebagai bukti.</p>'; }

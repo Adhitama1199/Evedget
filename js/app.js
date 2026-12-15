@@ -7,8 +7,8 @@
   const MESIN = typeof PEMBACA_NOTA !== 'undefined' ? PEMBACA_NOTA : 'tiruan';
   const API = typeof API_URL !== 'undefined' ? API_URL : '';
   const HARI = 86400000;
-  const LAYAR = ['beranda', 'aktivitas', 'buat', 'rab', 'harga', 'peserta', 'belanja', 'catat', 'lpj', 'cetak', 'lain', 'atur'];
-  const LAYAR_ACARA = ['rab', 'harga', 'peserta', 'belanja', 'catat', 'lpj', 'cetak', 'lain'];
+  const LAYAR = ['beranda', 'aktivitas', 'buat', 'rab', 'harga', 'peserta', 'belanja', 'catat', 'lpj', 'cetak', 'lain', 'atur', 'ubah'];
+  const LAYAR_ACARA = ['rab', 'harga', 'peserta', 'belanja', 'catat', 'lpj', 'cetak', 'lain', 'ubah'];
 
   const D = { acara: [], pos: [], peserta: [], bayar: [], keluar: [], lain: [], template: [] };
   const fotoUrl = new Map();
@@ -73,6 +73,7 @@
       if (U.layar === 'catat') U.cat = catatBaru();
       if (U.layar === 'buat') U.buat = buatBaru();
       if (U.layar === 'lain') U.lf = lainBaru();
+      if (U.layar === 'ubah') U.ubah = ubahBaru();
       U.siap = true;
       render();
       Ev.sinkron.sinkron({ semua: true });
@@ -86,6 +87,7 @@
   function perbaruiStatusAcara() {
     const now = sekarang();
     D.acara.forEach((a) => {
+      if (a.status === 'batal') return;
       const ev = F.dariTgl(a.tanggal, a.jam);
       const st = !isNaN(ev) && H.acaraSelesai(ev, now) ? 'selesai' : benar(a.pernah_dikunci) ? 'terbuka' : 'draf';
       if (a.status !== st) { a.status = st; cap(a); simpan('Acara', a, [{ action: 'upsertAcara', data: a }]); }
@@ -95,6 +97,7 @@
   // ---------- Hitungan untuk layar ----------
   function adaNota(k) { return fotoUrl.has(k.id_keluar) || !!k.foto_url; }
   function chipAcara(x) {
+    if (x.batal) return { label: 'Dibatalkan', cls: 'bad', ic: 'larang' };
     if (x.done) return { label: 'Selesai', cls: 'ok', ic: 'ok' };
     if (!x.ever) return { label: 'Draf', cls: 'mut', ic: 'jeda' };
     if (x.paused) return { label: 'Ditutup sementara', cls: 'warn', ic: 'jeda' };
@@ -115,9 +118,10 @@
     const sisa = H.sisaKursi(a.kapasitas, ps.lunas, ps.kurang, ps.menunggu);
     const tiket = H.pemasukanTiket(bayar), S = H.lainDiterima(lain), keluarJml = H.jumlahDari(keluar);
     const x = { a, id, pos, peserta, bayar, ps, lain, keluar, evMs, done, locked, ever, sisa, tiket, S, pengeluaran: keluarJml };
-    x.open = locked && !done && sisa > 0;
-    x.full = locked && !done && sisa <= 0;
-    x.paused = !locked && ever && !done;
+    x.batal = a.status === 'batal';
+    x.open = locked && !done && !x.batal && sisa > 0;
+    x.full = locked && !done && !x.batal && sisa <= 0;
+    x.paused = !locked && ever && !done && !x.batal;
     x.saldo = H.saldo(tiket, S, keluarJml);
     x.chip = chipAcara(x);
     return x;
@@ -214,6 +218,7 @@
     U.sheet = null; U.openP = null; U.openL = null; U.ed = null; U.lihat = null;
     if (l === 'catat' && !opsi.tetap) U.cat = catatBaru();
     if (l === 'buat') U.buat = buatBaru();
+    if (l === 'ubah') { U.ubah = ubahBaru(opsi.mode); if (U.layar !== 'ubah') U.ubahDari = LAYAR.includes(U.layar) && !['buat', 'catat'].includes(U.layar) ? U.layar : 'rab'; }
     if (l === 'lain') { U.lf = U.lf || lainBaru(); if (U.layar !== 'lain') U.lainDari = opsi.dari || (LAYAR.includes(U.layar) ? U.layar : 'beranda'); }
     if (l === 'atur') U.kodeEdit = U.kode ? null : { teks: '', show: false, err: false };
     if (opsi.filter) U.filter = opsi.filter;
@@ -230,6 +235,7 @@
     if (U.layar === 'catat' && !U.cat) U.cat = catatBaru();
     if (U.layar === 'buat' && !U.buat) U.buat = buatBaru();
     if (U.layar === 'lain' && !U.lf) U.lf = lainBaru();
+    if (U.layar === 'ubah' && !U.ubah) U.ubah = ubahBaru();
     render();
   });
   function setAktif(id) { U.aktif = id; U.filter = 'semua'; U.promoI = 0; DB.meta('acaraAktif', id); }
@@ -286,6 +292,52 @@
   function persenCadangan(pos) {
     const fx = H.tetapTanpaCadangan(pos), cad = pos.find(H.isCadangan);
     return fx > 0 && cad ? Math.round((Number(cad.jumlah) / fx) * 100) : 0;
+  }
+
+  // ---------- Ubah, tunda, dan batalkan acara ----------
+  function ubahBaru(mode) {
+    const a = acaraAktif();
+    return { mode: mode === 'tunda' ? 'tunda' : 'ubah', nama: a ? a.nama : '', tgl: a ? a.tanggal : '', jam: a ? a.jam || '08:00' : '08:00', tempat: a ? a.lokasi : '', desk: a ? a.deskripsi : '', err: false };
+  }
+  function simpanUbah() {
+    const f = U.ubah, a = acaraAktif();
+    if (!f || !a) return;
+    const baru = F.dariTgl(f.tgl, f.jam), lama = F.dariTgl(a.tanggal, a.jam);
+    // Tunda: tanggal baru harus setelah tanggal lama.
+    if (f.nama.trim().length < 3 || isNaN(baru) || (f.mode === 'tunda' && baru <= lama)) { f.err = true; render(); return; }
+    const pindah = baru !== lama;
+    ubahAcara({ nama: f.nama.trim(), tanggal: f.tgl, jam: f.jam || '08:00', lokasi: f.tempat.trim(), deskripsi: f.desk.trim() });
+    perbaruiStatusAcara();
+    go(U.ubahDari || 'rab');
+    toast(pindah && baru > lama ? 'Acara ditunda ke ' + F.panjang(baru) + ', ' + F.jam(baru) + '. Kabari peserta lewat WhatsApp.' : pindah ? 'Tanggal acara diubah ke ' + F.panjang(baru) + '.' : 'Perubahan acara disimpan.');
+  }
+  // Batalkan dan refund: pendaftaran ditutup, semua peserta ditandai batal, pengembalian dicatat per peserta.
+  function batalkanAcara() {
+    const c = konteks(), a = c.a;
+    if (!a) return;
+    const ubah = [];
+    c.ps.daftar.filter((d) => d.st !== 'batal').forEach((d) => { d.p.status_bayar = 'batal'; ubah.push(cap(d.p)); });
+    Object.assign(a, { status: 'batal', harga_dikunci: false });
+    cap(a);
+    (ubah.length ? DB.tulis('Peserta', ubah) : Promise.resolve())
+      .then(() => DB.tulis('Acara', a, [{ action: 'batalkanAcara', data: { id_acara: a.id_acara, diubah_pada: a.diubah_pada } }]))
+      .then(perbaruiAntre).catch(galatSimpan);
+    const total = c.ps.daftar.reduce((s, d) => s + Math.max(0, d.dibayar), 0);
+    U.filter = 'semua';
+    go(benar(a.pernah_dikunci) ? 'peserta' : 'rab');
+    toast(total ? 'Acara dibatalkan. Kembalikan ' + F.rp(total) + ' ke peserta, lalu catat tiap pengembalian.' : 'Acara dibatalkan. Pendaftaran ditutup.');
+  }
+  function batalPeserta(pid) {
+    const c = konteks();
+    const d = c.ps.daftar.find((x) => x.p.id_peserta === pid);
+    U.sheet = null;
+    if (!d || d.st === 'batal') { render(); return; }
+    d.p.status_bayar = 'batal';
+    cap(d.p);
+    simpan('Peserta', d.p, [{ action: 'batalPeserta', data: { id_peserta: pid, id_acara: d.p.id_acara, diubah_pada: d.p.diubah_pada } }]);
+    U.openP = null;
+    kilat(pid);
+    toast(d.dibayar > 0 ? d.p.nama + ' dibatalkan. Kembalikan ' + F.rp(d.dibayar) + ', lalu tekan Catat pengembalian.' : d.p.nama + ' dibatalkan. Kursinya kembali tersedia.');
   }
 
   // ---------- RAB ----------
@@ -395,8 +447,8 @@
       if (d.kurang <= 0) { U.sheet = null; render(); return; }
       jumlah = d.kurang; jenis = 'pelunasan'; action = 'catatPelunasan';
     } else {
-      if (d.lebih <= 0) { U.sheet = null; render(); return; }
-      jumlah = -d.lebih; jenis = 'pengembalian'; action = 'catatPengembalian';
+      if (d.kembali <= 0) { U.sheet = null; render(); return; }
+      jumlah = -d.kembali; jenis = 'pengembalian'; action = 'catatPengembalian';
     }
     const row = { id_bayar: F.uuid(), id_acara: p.id_acara, id_peserta: p.id_peserta, jumlah, jenis, metode: 'transfer', referensi: '', waktu_bayar: F.iso(now) };
     D.bayar.push(row);
@@ -714,6 +766,8 @@
     if (j === 'duplikat') { U.sheet = null; return simpanBelanja(true); }
     if (j === 'hapusBelanja') return hapusBelanja(sh.id);
     if (j === 'reset') return aturUlangContoh();
+    if (j === 'batalAcara') return batalkanAcara();
+    if (j === 'batalPeserta') return batalPeserta(sh.pid);
     if (j === 'fotoGagal') return cetakSekarang(true);
     U.sheet = null; render();
   }
@@ -764,7 +818,11 @@
     simDaftar: (d) => simDaftar(Number(d.n), d.bayar === '1'),
     simMaju: () => majukan(HARI),
     simSelesai: lompatSelesai,
-    tundaBatal: () => toast('Alur tunda dan batal belum ada di prototipe ini.'),
+    tunda: () => go('ubah', { mode: 'tunda' }),
+    uMode(d) { U.ubah.mode = d.v; U.ubah.err = false; render(); },
+    simpanUbah,
+    tanyaBatalAcara() { U.sheet = { jenis: 'batalAcara' }; render(); },
+    tanyaBatalPeserta(d) { U.sheet = { jenis: 'batalPeserta', pid: d.id }; render(); },
     dicek: (d) => toggleDicek(d.id),
     bukaBelanja(d) { U.sheet = { jenis: 'belanja', id: d.id }; render(); },
     tanyaHapusBelanja(d) { U.sheet = { jenis: 'hapusBelanja', id: d.id }; render(); },
@@ -804,6 +862,11 @@
     bJam(v) { U.buat.jam = v; },
     bTempat(v) { U.buat.tempat = v; },
     bDesk(v) { U.buat.desk = v; },
+    uNama(v) { U.ubah.nama = v; },
+    uTgl(v) { U.ubah.tgl = v; },
+    uJam(v) { U.ubah.jam = v; },
+    uTempat(v) { U.ubah.tempat = v; },
+    uDesk(v) { U.ubah.desk = v; },
     bTarget(v) { ketikAngka('bt', v, 1, 9999, (n) => { U.buat.target = n; }); },
     bKap(v) { ketikAngka('bc', v, 1, 9999, (n) => { U.buat.kap = n; }); },
     posNama(v, d) { ubahPos(d.id, { nama_pos: v }, true); },

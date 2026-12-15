@@ -75,7 +75,9 @@
       const dibayar = dibayarPeserta(bayar, p.id_peserta);
       const st = statusPeserta(p, dibayar, sekarang);
       const harga = angka(p.harga_tiket_peserta);
-      return { p, dibayar, st, kurang: Math.max(0, harga - dibayar), lebih: st === 'lunas' ? Math.max(0, dibayar - harga) : 0 };
+      const lebih = st === 'lunas' ? Math.max(0, dibayar - harga) : 0;
+      // kembali = uang yang perlu dikembalikan: kelebihan bayar, atau seluruh pembayaran kalau peserta/acara dibatalkan.
+      return { p, dibayar, st, kurang: st === 'batal' ? 0 : Math.max(0, harga - dibayar), lebih, kembali: st === 'batal' ? Math.max(0, dibayar) : lebih };
     });
     const hit = (k) => daftar.filter((x) => x.st === k).length;
     const lunas = hit('lunas'), kurang = hit('kurang'), menunggu = hit('menunggu'), lewat = hit('lewat');
@@ -99,6 +101,8 @@
   // H-3: sisa hari 3 atau kurang dan yang bayar di bawah impas. H-14: sisa hari 14 atau kurang dan di bawah 50% target.
   function peringatan(o) {
     if (o.sisaHari < 0) return null;
+    // H-1: peringatan terakhir sebelum acara (keputusan Tama, 15 Des 2026).
+    if (o.sisaHari <= 1 && o.impas !== null && o.sudahBayar < o.impas) return 'h1';
     if (o.sisaHari <= 3 && o.impas !== null && o.sudahBayar < o.impas) return 'h3';
     if (o.sisaHari <= 14 && o.sudahBayar < o.target * 0.5) return 'h14';
     return null;

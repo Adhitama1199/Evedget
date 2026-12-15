@@ -42,7 +42,7 @@
   function keadaan() {
     if (PAKAI_API) {
       const st = S.a.status_pendaftaran;
-      return { evMs: F.dariTgl(S.a.tanggal, S.a.jam), done: st === 'selesai', locked: st === 'buka' || st === 'penuh', ever: st !== 'belum_dibuka', sisa: Number(S.a.sisa_kursi) || 0, open: st === 'buka', full: st === 'penuh' };
+      return { evMs: F.dariTgl(S.a.tanggal, S.a.jam), batal: st === 'dibatalkan', done: st === 'selesai', locked: st === 'buka' || st === 'penuh', ever: st !== 'belum_dibuka', sisa: Number(S.a.sisa_kursi) || 0, open: st === 'buka', full: st === 'penuh' };
     }
     const a = S.a, now = sekarang();
     const ps = H.ringkasPeserta(S.peserta, S.bayar, now);
@@ -50,7 +50,8 @@
     const done = H.acaraSelesai(evMs, now);
     const locked = H.benar(a.harga_dikunci), ever = H.benar(a.pernah_dikunci);
     const sisa = H.sisaKursi(a.kapasitas, ps.lunas, ps.kurang, ps.menunggu);
-    return { evMs, done, locked, ever, sisa, open: locked && !done && sisa > 0, full: locked && !done && sisa <= 0 };
+    const batal = a.status === 'batal';
+    return { evMs, done, batal, locked: locked && !batal, ever, sisa, open: locked && !done && !batal && sisa > 0, full: locked && !done && !batal && sisa <= 0 };
   }
 
   function render() {
@@ -72,7 +73,7 @@
         <span class="chip mut" style="align-self:flex-start">${I('info', 'ic-s')} Prototipe: pembayaran dikonfirmasi panitia</span>
         <button type="button" class="btn btn-s btn-w" data-a="lagi">Daftarkan orang lain</button>`;
     } else if (k.done || !k.locked) {
-      const t = k.done ? ['Pendaftaran sudah ditutup', 'Acara ini sudah selesai. Terima kasih sudah datang.'] : k.ever ? ['Pendaftaran ditutup sementara', 'Panitia sedang menyesuaikan harga tiket. Coba buka link ini lagi nanti.'] : ['Pendaftaran belum dibuka', 'Panitia sedang menyiapkan harga tiket. Coba buka link ini lagi nanti.'];
+      const t = k.batal ? ['Acara dibatalkan', 'Panitia akan menghubungi peserta yang sudah bayar untuk pengembalian uang.'] : k.done ? ['Pendaftaran sudah ditutup', 'Acara ini sudah selesai. Terima kasih sudah datang.'] : k.ever ? ['Pendaftaran ditutup sementara', 'Panitia sedang menyesuaikan harga tiket. Coba buka link ini lagi nanti.'] : ['Pendaftaran belum dibuka', 'Panitia sedang menyiapkan harga tiket. Coba buka link ini lagi nanti.'];
       isi = `<div class="empty" style="border:0;padding:12px 0">${I('jeda', 'ic-l')}<h2 class="h2">${t[0]}</h2><p class="muted">${t[1]}</p></div>`;
     } else if (k.full) {
       isi = `<h2>Kuota penuh</h2><p class="muted">Semua ${esc(a.kapasitas)} kursi sudah terisi. Kursi bisa terbuka lagi kalau ada pendaftar yang tidak membayar dalam 2 hari.</p><button type="button" class="btn btn-p btn-w" disabled>Daftar sekarang</button>`;
@@ -148,7 +149,7 @@
     else if (e === 'email_tidak_sah') S.eEmail = true;
     else if (e === 'nama_tidak_sah') S.eNama = true;
     else if (e === 'wa_tidak_sah') S.eWa = true;
-    else if (['kuota_penuh', 'acara_selesai', 'ditutup_sementara', 'harga_belum_dikunci'].indexOf(e) >= 0) { await muat(); return; }
+    else if (['kuota_penuh', 'acara_selesai', 'ditutup_sementara', 'harga_belum_dikunci', 'acara_batal'].indexOf(e) >= 0) { await muat(); return; }
     else S.galat = 'Pendaftaran belum terkirim. Periksa sinyal lalu tekan Daftar lagi.';
     render();
   }

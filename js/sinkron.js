@@ -18,6 +18,7 @@
     kuota_penuh: 'Kursi sudah penuh, pembayaran tidak dicatat.',
     harga_tidak_sah: 'Harga tidak sah, kunci harga ditolak.',
     target_melebihi_kapasitas: 'Target lebih besar dari kapasitas, kunci harga ditolak.',
+    acara_batal: 'Acara ini sudah dibatalkan, perubahan ditolak.',
   };
 
   function kunciOp(op) {
