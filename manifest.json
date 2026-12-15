@@ -1,0 +1,17 @@
+{
+  "name": "Evedget",
+  "short_name": "Evedget",
+  "description": "Keuangan acara dari anggaran sampai LPJ, tanpa pusing.",
+  "lang": "id",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F5F3FF",
+  "theme_color": "#5B3DF5",
+  "icons": [
+    { "src": "aset/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "aset/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "aset/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "aset/ikon-aplikasi.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
