@@ -30,7 +30,9 @@
 
   function buat(Ev) {
     const D = Ev.D, U = Ev.U;
-    let jalan = null, lagi = false, tunda = null;
+    let jalan = null, lagi = false, tunda = null, kecil = false;
+    const gagalOp = {};
+    const racun = (no) => (gagalOp[no] = (gagalOp[no] || 0) + 1) >= 3;
     const bisa = () => !!Ev.API && !Ev.DEMO && !!U.kode && navigator.onLine !== false;
 
     function segarkan(op) {
@@ -66,11 +68,21 @@
           continue;
         }
         const batch = [];
-        while (i < ops.length && ops[i].action !== 'uploadFoto' && batch.length < 25) { catatAcara(ops[i], tersentuh); batch.push(ops[i]); i++; }
+        while (i < ops.length && ops[i].action !== 'uploadFoto' && batch.length < (kecil ? 1 : 25)) { catatAcara(ops[i], tersentuh); batch.push(ops[i]); i++; }
         const r = await Api.post('syncBatch', { ops: batch.map((o) => ({ no: o.no, action: o.action, data: segarkan(o) })) }, U.kode, 60000);
-        if (!r.ok) return r.error || 'jaringan';
+        if (!r.ok) {
+          // Galat server: kirim satu per satu supaya operasi yang bermasalah ketahuan; setelah 3 kali gagal, buang
+          // supaya antrean di belakangnya tidak macet selamanya.
+          if (r.error === 'galat_server') {
+            kecil = true;
+            if (batch.length === 1 && racun(batch[0].no)) { ditolak.push({ op: batch[0], error: r.error }); await DB.hapus('Outbox', batch[0].no); continue; }
+          }
+          return r.error || 'jaringan';
+        }
+        kecil = false;
         let sementara = null;
         for (const h of (r.data && r.data.hasil) || []) {
+          if (!h.ok && h.error === 'galat_server' && racun(h.no)) { ditolak.push({ op: batch.find((b) => b.no === h.no), error: h.error }); await DB.hapus('Outbox', h.no); continue; }
           if (!h.ok && SEMENTARA.indexOf(h.error) >= 0) { sementara = sementara || h.error; continue; }
           if (!h.ok) ditolak.push({ op: batch.find((b) => b.no === h.no), error: h.error });
           await DB.hapus('Outbox', h.no);
@@ -80,15 +92,25 @@
       return null;
     }
 
+    async function kunciTunggu() {
+      const s = new Set();
+      (await DB.semua('Outbox')).forEach((o) => kunciOp(o).forEach((k) => s.add(k)));
+      return s;
+    }
     async function tarikDaftar() {
       const r = await Api.post('listAcara', {}, U.kode, 60000);
       if (!r.ok) throw new Error(r.error || 'jaringan');
+      const tunggu = await kunciTunggu();
+      const ada = new Set((r.data || []).map((a) => a.id_acara));
       const baru = [];
       for (const sv of r.data || []) {
         const lk = D.acara.find((x) => x.id_acara === sv.id_acara);
         if (!lk) { D.acara.push(sv); baru.push(sv.id_acara); await DB.tulis('Acara', sv); }
-        else if (F.ms(sv.diubah_pada) > F.ms(lk.diubah_pada)) { Object.assign(lk, sv); await DB.tulis('Acara', lk); }
+        // Pembatalan bersifat final, jadi status batal dari server selalu dipakai walau jam perangkat berbeda.
+        else if (F.ms(sv.diubah_pada) > F.ms(lk.diubah_pada) || (sv.status === 'batal' && lk.status !== 'batal')) { Object.assign(lk, sv); await DB.tulis('Acara', lk); }
       }
+      // Acara yang sudah dihapus permanen dari perangkat lain ikut hilang dari HP ini.
+      for (const a of D.acara.filter((x) => !ada.has(x.id_acara) && !tunggu.has(String(x.id_acara)))) await Ev.hapusLokalAcara(a.id_acara);
       return baru;
     }
 
@@ -96,8 +118,7 @@
       const r = await Api.post('getAcara', { id_acara: idAcara }, U.kode, 60000);
       if (!r.ok) { if (r.error === 'acara_tidak_ada') return; throw new Error(r.error || 'jaringan'); }
       const s = r.data || {};
-      const tunggu = new Set();
-      (await DB.semua('Outbox')).forEach((o) => kunciOp(o).forEach((k) => tunggu.add(k)));
+      const tunggu = await kunciTunggu();
       for (const [nama, store, kunci, kServer] of TABEL) {
         const dariServer = nama === 'acara' ? (s.acara ? [s.acara] : []) : s[kServer] || [];
         const ada = new Set(), tulis = [];
@@ -107,7 +128,8 @@
           const lk = D[nama].find((x) => String(x[kunci]) === id);
           if (!lk) { D[nama].push(sv); tulis.push(sv); return; }
           const tServer = F.ms(sv.diubah_pada), tLokal = F.ms(lk.diubah_pada);
-          const pakaiServer = paksa.has(id) || nama === 'bayar' || tServer > tLokal || (!tunggu.has(id) && tServer === tLokal);
+          const batalBaru = (nama === 'acara' && sv.status === 'batal' && lk.status !== 'batal') || (nama === 'peserta' && sv.status_bayar === 'batal' && lk.status_bayar !== 'batal');
+          const pakaiServer = paksa.has(id) || batalBaru || nama === 'bayar' || tServer > tLokal || (!tunggu.has(id) && tServer === tLokal);
           if (pakaiServer) { Object.keys(lk).forEach((k) => { delete lk[k]; }); Object.assign(lk, sv); tulis.push(lk); }
         });
         if (tulis.length) await DB.tulis(store, tulis);

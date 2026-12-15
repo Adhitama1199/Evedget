@@ -340,6 +340,48 @@
     toast(d.dibayar > 0 ? d.p.nama + ' dibatalkan. Kembalikan ' + F.rp(d.dibayar) + ', lalu tekan Catat pengembalian.' : d.p.nama + ' dibatalkan. Kursinya kembali tersedia.');
   }
 
+  // ---------- Hapus permanen (hanya acara atau peserta yang sudah dibatalkan) ----------
+  const STORE_ACARA = [['acara', 'Acara', 'id_acara'], ['pos', 'PosBiaya', 'id_pos'], ['peserta', 'Peserta', 'id_peserta'], ['bayar', 'Pembayaran', 'id_bayar'], ['keluar', 'Pengeluaran', 'id_keluar'], ['lain', 'PemasukanLain', 'id_masuk']];
+  async function hapusLokalAcara(id) {
+    for (const [nama, store, kunci] of STORE_ACARA) {
+      for (const x of D[nama].filter((r) => r.id_acara === id)) {
+        await DB.hapus(store, x[kunci]);
+        if (nama === 'keluar') {
+          await DB.hapus('Foto', x.id_keluar);
+          const url = fotoUrl.get(x.id_keluar);
+          if (url) { URL.revokeObjectURL(url); fotoUrl.delete(x.id_keluar); }
+        }
+      }
+      D[nama] = D[nama].filter((r) => r.id_acara !== id);
+    }
+    if (U.aktif === id) { U.aktif = D.acara.length ? D.acara[0].id_acara : null; DB.meta('acaraAktif', U.aktif); }
+  }
+  async function hapusPermanenAcara() {
+    const a = acaraAktif();
+    U.sheet = null;
+    if (!a || a.status !== 'batal') { render(); return; }
+    const nama = a.nama;
+    await hapusLokalAcara(a.id_acara);
+    // Operasi lain yang masih antre (misalnya batalkanAcara) dikirim dulu, baru penghapusan.
+    await DB.antre([{ action: 'hapusAcara', data: { id_acara: a.id_acara } }]);
+    perbaruiAntre();
+    go('beranda');
+    toast(nama + ' dihapus permanen.');
+  }
+  async function hapusPermanenPeserta(pid) {
+    const p = D.peserta.find((x) => x.id_peserta === pid);
+    U.sheet = null;
+    if (!p || p.status_bayar !== 'batal') { render(); return; }
+    for (const b of D.bayar.filter((x) => x.id_peserta === pid)) await DB.hapus('Pembayaran', b.id_bayar);
+    await DB.hapus('Peserta', pid);
+    D.bayar = D.bayar.filter((x) => x.id_peserta !== pid);
+    D.peserta = D.peserta.filter((x) => x.id_peserta !== pid);
+    await DB.antre([{ action: 'hapusPeserta', data: { id_peserta: pid, id_acara: p.id_acara } }]);
+    U.openP = null;
+    perbaruiAntre();
+    toast(p.nama + ' dihapus permanen.');
+  }
+
   // ---------- RAB ----------
   function posDari(id) { return D.pos.find((p) => p.id_pos === id); }
   function ubahPos(id, patch, pelan) {
@@ -768,6 +810,8 @@
     if (j === 'reset') return aturUlangContoh();
     if (j === 'batalAcara') return batalkanAcara();
     if (j === 'batalPeserta') return batalPeserta(sh.pid);
+    if (j === 'hapusAcara') return hapusPermanenAcara();
+    if (j === 'hapusPeserta') return hapusPermanenPeserta(sh.pid);
     if (j === 'fotoGagal') return cetakSekarang(true);
     U.sheet = null; render();
   }
@@ -823,6 +867,8 @@
     simpanUbah,
     tanyaBatalAcara() { U.sheet = { jenis: 'batalAcara' }; render(); },
     tanyaBatalPeserta(d) { U.sheet = { jenis: 'batalPeserta', pid: d.id }; render(); },
+    tanyaHapusAcara() { U.sheet = { jenis: 'hapusAcara' }; render(); },
+    tanyaHapusPeserta(d) { U.sheet = { jenis: 'hapusPeserta', pid: d.id }; render(); },
     dicek: (d) => toggleDicek(d.id),
     bukaBelanja(d) { U.sheet = { jenis: 'belanja', id: d.id }; render(); },
     tanyaHapusBelanja(d) { U.sheet = { jenis: 'hapusBelanja', id: d.id }; render(); },
@@ -943,7 +989,7 @@
     if (U.fokus) { const el = akar.querySelector(U.fokus); U.fokus = null; if (el) { el.focus(); if (el.select) el.select(); } }
   }
 
-  Object.assign(Ev, { konteks, render, go, toast, nilaiKetik, sekarang, adaNota, linkDaftar, setAktif, ambilFotoDrive, setelahSinkron: () => { perbaruiStatusAcara(); render(); } });
+  Object.assign(Ev, { konteks, render, go, toast, nilaiKetik, sekarang, adaNota, linkDaftar, setAktif, ambilFotoDrive, hapusLokalAcara, setelahSinkron: () => { perbaruiStatusAcara(); render(); } });
   Ev.sinkron = Sinkron.buat(Ev);
   muat();
 })();

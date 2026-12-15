@@ -339,9 +339,9 @@
       return `<div class="prow${u.flash === p.id_peserta ? ' flash' : ''}${d.st === 'lewat' || d.st === 'batal' ? ' gone' : ''}" data-k="p-${p.id_peserta}"><div class="pr">
         <button type="button" class="pmain" data-a="bukaP" data-id="${p.id_peserta}" aria-expanded="${open}"><span class="av av${p.nama.charCodeAt(0) % 4}">${esc(ini)}</span><span class="pn"><b>${esc(p.nama)}</b><span class="row" style="gap:6px">${chipS(cc, ic, status)}${sub}</span></span></button>
         ${act ? `<button type="button" class="btn btn-t btn-sm" data-a="tindak" data-v="${act[0]}" data-id="${p.id_peserta}">${act[1]}</button>` : ''}</div>
-        ${open ? `<div class="pdet"><div><span>WhatsApp</span>${esc(F.wa(p.no_wa))}</div><div><span>Email</span>${esc(p.email || 'tidak diisi')}</div><div><span>Daftar</span>${F.pendek(p.terdaftar_pada)} ${F.jam(p.terdaftar_pada)}</div><div><span>Dibayar</span><b class="num">${rp(d.dibayar)} dari ${rp(p.harga_tiket_peserta)}</b></div>${d.st !== 'batal' && !c.done ? `<div style="grid-column:1/-1">${btn('btn-d btn-sm', 'tanyaBatalPeserta', `${I('larang', 'ic-s')} Batalkan peserta`, ` data-id="${p.id_peserta}"`)}</div>` : ''}</div>` : ''}</div>`;
+        ${open ? `<div class="pdet"><div><span>WhatsApp</span>${esc(F.wa(p.no_wa))}</div><div><span>Email</span>${esc(p.email || 'tidak diisi')}</div><div><span>Daftar</span>${F.pendek(p.terdaftar_pada)} ${F.jam(p.terdaftar_pada)}</div><div><span>Dibayar</span><b class="num">${rp(d.dibayar)} dari ${rp(p.harga_tiket_peserta)}</b></div>${d.st !== 'batal' && !c.done ? `<div style="grid-column:1/-1">${btn('btn-d btn-sm', 'tanyaBatalPeserta', `${I('larang', 'ic-s')} Batalkan peserta`, ` data-id="${p.id_peserta}"`)}</div>` : d.st === 'batal' ? `<div style="grid-column:1/-1">${btn('btn-dd btn-sm', 'tanyaHapusPeserta', `${I('sampah', 'ic-s')} Hapus permanen`, ` data-id="${p.id_peserta}"`)}</div>` : ''}</div>` : ''}</div>`;
     }).join('');
-    return `${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara dibatalkan</b><p>${perluKembali.length ? 'Kembalikan uang ' + perluKembali.length + ' peserta, total ' + rp(totalKembali) + ', lalu tekan "Catat pengembalian" di tiap peserta.' : 'Semua pengembalian sudah dicatat.'}</p></div></div>` : ''}${c.paused ? `<div class="banner warn">${I('jeda')}<div class="grow"><b>Pendaftaran ditutup sementara</b><p>Harga sedang dibuka. Kunci lagi supaya link pendaftaran aktif.</p>${btn('btn-s btn-sm', 'go', 'Ke Harga', ' data-v="harga"')}</div></div>` : ''}
+    return `${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara dibatalkan</b><p>${perluKembali.length ? 'Kembalikan uang ' + perluKembali.length + ' peserta, total ' + rp(totalKembali) + ', lalu tekan "Catat pengembalian" di tiap peserta.' : 'Semua pengembalian sudah dicatat.'}</p>${btn('btn-s btn-sm', 'tanyaHapusAcara', `${I('sampah', 'ic-s')} Hapus acara permanen`)}</div></div>` : ''}${c.paused ? `<div class="banner warn">${I('jeda')}<div class="grow"><b>Pendaftaran ditutup sementara</b><p>Harga sedang dibuka. Kunci lagi supaya link pendaftaran aktif.</p>${btn('btn-s btn-sm', 'go', 'Ke Harga', ' data-v="harga"')}</div></div>` : ''}
       ${c.warn === 'h14' ? `<div class="banner warn">${I('segitiga')}<div class="grow"><b>${hariTeks(c.hariLagi)}, baru ${c.paidN} yang bayar</b><p>Belum separuh dari target ${c.target}. Coba bagikan ulang link ke grup angkatan dan ingatkan yang masih menunggu.</p>${btn('btn-s btn-sm', 'bagikanWA', `${I('chat', 'ic-s')} Bagikan ulang`)}</div></div>` : ''}
       ${c.warn === 'h3' || c.warn === 'h1' ? `<div class="banner bad">${I('seru')}<div class="grow"><b>${hariTeks(c.hariLagi)} dan belum impas${c.warn === 'h1' ? ' · peringatan terakhir' : ''}</b><p>Baru ${c.paidN} dari ${c.impas} peserta untuk impas. Kalau acara tetap jalan, kurangnya ${rp(rugi)} ditanggung panitia.${c.warn === 'h1' ? ' Putuskan hari ini: tetap jalan, tunda, atau batalkan.' : ''}</p><div class="row wrapr">${btn('btn-s btn-sm', 'tunda', 'Tunda acara')}${btn('btn-d btn-sm', 'tanyaBatalAcara', 'Batalkan dan refund')}</div></div></div>` : ''}
       <div class="g2"><section class="dark ticket"><span class="blob a"></span><span class="blob b"></span><span class="notch l"></span><span class="notch rr"></span>
@@ -472,7 +472,7 @@
     const eNama = f.err && f.nama.trim().length < 3;
     const eTunda = f.err && tunda && tglOk && baru <= c.evMs;
     return `${tunda ? `<div class="banner info">${I('kalender')}<div class="grow"><b>Tunda acara</b><p>Pilih tanggal dan jam baru (sekarang ${F.panjang(c.evMs)}, ${F.jam(c.evMs)}). Peserta yang sudah daftar dan bayar tetap terdaftar; kabari mereka lewat WhatsApp setelah disimpan.</p></div></div>` : ''}
-      ${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara ini sudah dibatalkan</b><p>Data acara masih bisa dirapikan untuk LPJ.</p></div></div>` : ''}
+      ${c.batal ? `<div class="banner bad">${I('larang')}<div class="grow"><b>Acara ini sudah dibatalkan</b><p>Data acara masih bisa dirapikan untuk LPJ, atau dihapus permanen dari aplikasi dan Google Sheets.</p>${btn('btn-dd btn-sm', 'tanyaHapusAcara', `${I('sampah', 'ic-s')} Hapus acara permanen`)}</div></div>` : ''}
       <div class="g2"><div class="card"><h2>Data acara</h2>
         <label class="field"><span class="lab">Nama acara</span><input id="ubah-nama" class="inp${eNama ? ' err' : ''}" value="${esc(f.nama)}" data-i="uNama" autocomplete="off">${eNama ? salah('Isi nama acara, minimal 3 huruf.') : ''}</label>
         <label class="field"><span class="lab">Deskripsi singkat (boleh kosong)</span><textarea class="inp" rows="3" data-i="uDesk">${esc(f.desk)}</textarea></label>
@@ -540,7 +540,7 @@
           : !u.kode ? 'Isi kode panitia supaya data bisa dikirim ke Google Sheets.'
           : st === 'ok' ? 'Terakhir tersinkron pukul ' + (u.terakhirSinkron ? F.jam(u.terakhirSinkron) : '-') + '.'
           : st === 'ing' ? 'Sedang mengirim data ke Google Sheets.'
-          : st === 'bad' ? 'Sinyal putus atau server sibuk. Data tetap aman di HP.'
+          : st === 'bad' ? 'Sinyal putus atau server sibuk. Data tetap aman di HP.' + (u.galatSinkron ? ' (kode galat: ' + esc(u.galatSinkron) + ')' : '')
           : 'Data aman di HP ini, belum terkirim.';
         return `<div class="row sb"><span class="small muted">${catatan}</span>${chip(s[0] === 'ing' ? 'info' : s[0] === 'loc' ? 'mut' : s[0], s[1], s[2])}</div>`;
       })()}
@@ -575,6 +575,15 @@
     else if (j === 'batalPeserta' && d) {
       title = 'Batalkan pendaftaran ' + esc(d.p.nama) + '?'; ok = 'Batalkan peserta'; okCls = 'btn-d';
       body = `<p class="muted small">${d.dibayar > 0 ? 'Sudah bayar ' + rp(d.dibayar) + '. Setelah dibatalkan, kembalikan uangnya lalu tekan "Catat pengembalian". ' : ''}Kursinya langsung kembali tersedia untuk pendaftar lain.</p>`;
+    }
+    else if (j === 'hapusAcara') {
+      const belum = c.ps.daftar.filter((x) => x.kembali > 0), sisaUang = belum.reduce((s, x) => s + x.kembali, 0);
+      title = 'Hapus acara ini permanen?'; ok = 'Hapus permanen'; okCls = 'btn-dd';
+      body = `<p class="muted small">${esc(c.a.nama)} beserta RAB, peserta, pembayaran, belanja, dan pemasukan lainnya dihapus dari aplikasi di semua perangkat dan dari Google Sheets. Foto nota di Google Drive tetap disimpan. Tidak bisa diurungkan.</p>${belum.length ? `<div class="banner warn">${I('segitiga')}<div class="grow"><p>Masih ada ${rp(sisaUang)} yang belum dicatat dikembalikan ke ${belum.length} peserta.</p></div></div>` : ''}`;
+    }
+    else if (j === 'hapusPeserta' && d) {
+      title = 'Hapus ' + esc(d.p.nama) + ' permanen?'; ok = 'Hapus permanen'; okCls = 'btn-dd';
+      body = `<p class="muted small">Data peserta dan catatan pembayarannya dihapus dari aplikasi di semua perangkat dan dari Google Sheets. Tidak bisa diurungkan.${d.kembali > 0 ? ' Masih ada ' + rp(d.kembali) + ' yang belum dicatat dikembalikan.' : ''}</p>`;
     }
     else if (j === 'hapusKode') { title = 'Hapus kode panitia dari HP ini?'; ok = 'Hapus kode'; okCls = 'btn-d'; body = '<p class="muted small">HP ini tidak bisa menyimpan ke Google Sheets sampai kode diketik lagi. Data yang sudah tersinkron tetap aman.</p>'; }
     else if (j === 'duplikat') { title = 'Nota serupa sudah ada'; ok = 'Tetap simpan'; body = `<p class="muted small">Nota serupa sudah dicatat pada ${F.panjang(F.dariTgl(sh.tgl, '12:00'))}. Tetap simpan?</p>`; }
